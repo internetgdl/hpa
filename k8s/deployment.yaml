@@ -1,0 +1,49 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: hpa-demo
+  labels:
+    app: hpa-demo
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: hpa-demo
+  template:
+    metadata:
+      labels:
+        app: hpa-demo
+    spec:
+      containers:
+        - name: hpa-demo
+          image: hpa-demo:latest
+          # Never pull from registry — use the image loaded into minikube
+          imagePullPolicy: Never
+          ports:
+            - containerPort: 8080
+          env:
+            - name: PORT
+              value: "8080"
+          # ── Resource requests/limits ──────────────────────────────────────
+          # HPA calculates utilization as (usage / request).
+          # Keeping requests intentionally low so load triggers scaling fast.
+          resources:
+            requests:
+              cpu: "100m"      # 0.1 core
+              memory: "128Mi"
+            limits:
+              cpu: "400m"      # 0.4 core
+              memory: "256Mi"
+          # ── Probes ────────────────────────────────────────────────────────
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8080
+            initialDelaySeconds: 5
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8080
+            initialDelaySeconds: 10
+            periodSeconds: 10

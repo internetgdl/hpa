@@ -1,0 +1,45 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: load-generator
+  labels:
+    app: load-generator
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: load-generator
+  template:
+    metadata:
+      labels:
+        app: load-generator
+    spec:
+      containers:
+        - name: load-generator
+          image: alpine/curl:latest
+          imagePullPolicy: IfNotPresent
+          command: ["/bin/sh", "-c"]
+          args:
+            - |
+              TARGET="http://hpa-demo"
+              echo "Starting load generator against $TARGET"
+              i=0
+              while true; do
+                # Burn CPU on every request
+                curl -sf "$TARGET/cpu?duration=0.4" > /dev/null
+
+                # Allocate memory every 3rd request (organic growth)
+                if [ $((i % 3)) -eq 0 ]; then
+                  curl -sf "$TARGET/memory?mb=3" > /dev/null
+                fi
+
+                i=$((i + 1))
+                sleep 0.2
+              done
+          resources:
+            requests:
+              cpu: "50m"
+              memory: "32Mi"
+            limits:
+              cpu: "200m"
+              memory: "64Mi"
